@@ -60,7 +60,7 @@ Within each group, a bounded random sample retains prefixes for each current ver
 A separate 36-class linear classifier is fitted at each layer:
 
 $$
-P_{\mathrm{probe}}(v\mid h_\ell) = \operatorname{softmax}(W_\ell h_\ell+b_\ell)_v,
+P_{\mathrm{probe}}(v\mid h_\ell) = \mathrm{softmax}(W_\ell h_\ell+b_\ell)_v,
 $$
 
 where $h_\ell$ is the recorded representation after layer $\ell$ and $v$ is a vertex label. Prediction selects the class with the highest score.
