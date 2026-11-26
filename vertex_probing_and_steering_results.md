@@ -125,7 +125,7 @@ Next-vertex labels are obtained from the frozen model's continuation probabiliti
 For an observed query-and-answer prefix $H$ and candidate codeword $w=w_1\ldots w_m$, the model assigns probability:
 
 $$
-P(w\mid H) = \prod_{j=1}^{m}P(w_j\mid H,w_{<j}).
+P(w\mid H) = \prod_{j=1}^{m}P(w_j\mid H,w_1,\ldots,w_{j-1}).
 $$
 
 Candidate codewords are scored autoregressively with their preceding bits supplied at each step. The probability mass for vertex $v$ is the sum over its assigned codewords:
