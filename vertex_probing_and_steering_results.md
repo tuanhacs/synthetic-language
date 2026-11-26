@@ -60,9 +60,7 @@ Within each group, a bounded random sample retains prefixes for each current ver
 A separate 36-class linear classifier is fitted at each layer:
 
 $$
-P_{\mathrm{probe}}(v\mid h_\ell)
-=
-\operatorname{softmax}(W_\ell h_\ell+b_\ell)_v,
+P_{\mathrm{probe}}(v\mid h_\ell) = \operatorname{softmax}(W_\ell h_\ell+b_\ell)_v,
 $$
 
 where $h_\ell$ is the recorded representation after layer $\ell$ and $v$ is a vertex label. Prediction selects the class with the highest score.
@@ -127,17 +125,13 @@ Next-vertex labels are obtained from the frozen model's continuation probabiliti
 For an observed query-and-answer prefix $H$ and candidate codeword $w=w_1\ldots w_m$, the model assigns probability:
 
 $$
-P(w\mid H)
-=
-\prod_{j=1}^{m}P(w_j\mid H,w_{<j}).
+P(w\mid H) = \prod_{j=1}^{m}P(w_j\mid H,w_{<j}).
 $$
 
 Candidate codewords are scored autoregressively with their preceding bits supplied at each step. The probability mass for vertex $v$ is the sum over its assigned codewords:
 
 $$
-M_v(H)=\sum_{w\in C(v)}P(w\mid H),
-\qquad
-y(H)=\arg\max_v M_v(H).
+M_v(H)=\sum_{w\in C(v)}P(w\mid H), \qquad y(H)=\arg\max_v M_v(H).
 $$
 
 All 75 assigned codewords contribute. A vertex with several moderately probable codewords can therefore be preferred over a vertex with one individually more probable codeword. Prefix-free, disjoint codebooks make the candidate codeword events non-overlapping.
@@ -196,17 +190,13 @@ Both source and target vertices must be legal neighbors of the current vertex. T
 Let $a$ denote the original preferred vertex and $b$ the target. Their final-layer classifier weight contrast defines a unit direction:
 
 $$
-u_{a\rightarrow b}
-=
-\frac{W_b-W_a}{\|W_b-W_a\|}.
+u_{a\rightarrow b} = \frac{W_b-W_a}{\|W_b-W_a\|}.
 $$
 
 The final-block representation at the last prefix position is modified as:
 
 $$
-h'=h+\Delta h,
-\qquad
-\Delta h=\alpha\|h\|u_{a\rightarrow b}.
+h'=h+\Delta h, \qquad \Delta h=\alpha\|h\|u_{a\rightarrow b}.
 $$
 
 The contrast increases the classifier's target-versus-source score difference. Its effect on the language model is measured after passing $h'$ through the normal final normalization and output head. The intervention changes one representation at one position; model weights and input tokens remain fixed.
@@ -220,10 +210,7 @@ Strength $\alpha$ specifies the added vector's norm relative to the original rep
 Let $r_0$ and $r_1$ be those output weight vectors, and let $\gamma$ be the model's learned coordinate-wise scaling vector in its final normalization. The control directions are:
 
 $$
-d_{0\rightarrow1}
-=\frac{\gamma\odot(r_1-r_0)}{\|\gamma\odot(r_1-r_0)\|},
-\qquad
-d_{1\rightarrow0}=-d_{0\rightarrow1},
+d_{0\rightarrow1} =\frac{\gamma\odot(r_1-r_0)}{\|\gamma\odot(r_1-r_0)\|}, \qquad d_{1\rightarrow0}=-d_{0\rightarrow1},
 $$
 
 where $\odot$ denotes element-by-element multiplication. The scaling vector is included because the intervention is applied before final normalization. All of these parameters belong to the frozen language model.
@@ -252,11 +239,7 @@ These outcomes are calculated from the language model's output probabilities, no
 The patch is applied after the final transformer block, so it directly changes only the next-token distribution. Under teacher-forced candidate scoring, subsequent candidate-bit probabilities remain unchanged. Complete codeword probabilities can therefore be updated by replacing their first-bit factor:
 
 $$
-P_{\mathrm{patched}}(w\mid H)
-=
-P_{\mathrm{original}}(w\mid H)
-\frac{P_{\mathrm{patched}}(w_1\mid H)}
-{P_{\mathrm{original}}(w_1\mid H)}.
+P_{\mathrm{patched}}(w\mid H) = P_{\mathrm{original}}(w\mid H) \frac{P_{\mathrm{patched}}(w_1\mid H)} {P_{\mathrm{original}}(w_1\mid H)}.
 $$
 
 ### 5.4 Recorded intervention examples
