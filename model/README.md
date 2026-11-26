@@ -575,3 +575,145 @@ Undecodable answers and invalid answers with ambiguous vertex ownership are excl
 Counts, exclusions, invalid transitions, training source, and the common color scale
 are saved in `eval_report.json` (`generation.path_qa.edge_usage` and `edge_heatmaps`).
 No difference map is produced.
+
+## Next-vertex decoding and final-layer steering
+
+`python model/scripts/analyze_next_vertices.py CHECKPOINT --dataset DATASET --device cuda --out-dir NEW_DIR`
+analyzes a frozen disjoint 6x6, prefix-free, no-CoT checkpoint. It scores every
+assigned codeword and labels each prefix by the model's largest next-vertex
+probability mass, not the random reference continuation. This is a preference
+conditional on a recognized next codeword, not proof of a committed internal plan.
+It fits one 36-class probe per layer, with semantic-query-separated fit/dev/test
+groups and shuffled-label and majority controls. Defaults retain up to 20/5/10
+prefixes per current vertex, before excluding prefixes at the final destination.
+It reports next-vertex class coverage rather than assuming balanced next labels.
+
+If final-layer probe accuracy exceeds the two baselines, test prefixes are selected
+for both first-bit directions. Targets must be observed in the fitting data at the
+same current vertex, be legal neighbors, and have codebooks entirely beginning
+with the opposite bit. Only one example per test query is used. Steering follows
+the target-minus-source probe weight direction, at representation-relative norms
+0, .05, .1, .25, .5, 1, and 2. Controls are three norm-matched random directions
+and the direct bit-output direction. Actual softmax changes, bit flips, target
+vertex mass/mode, and probe prediction changes are reported separately.
+
+Because this patch is after the final block at a fixed prefix boundary, only the
+first-bit likelihood changes. All-codeword probabilities can therefore be
+reweighted exactly by that likelihood ratio; the analysis checks this against
+actual patched forwards. It does not generate complete paths or claim that a
+bit flip proves complete-vertex control. JSON/Markdown, plots, raw prefix labels,
+steering records, and fitted probes are saved. A pre-existing output directory
+is never overwritten. No model training, W&B upload, or GPU occupancy worker is started.
+
+## Layer-wise vertex probing and state interchange
+
+This is a separate **frozen-checkpoint** analysis, not training or ordinary QA
+evaluation. It supports **disjoint 6x6, clean, no-CoT path-QA datasets** and reads
+the original semantic labels and codeword cuts. Model weights and architecture
+are unchanged. No training, W&B run, or server job is launched automatically.
+
+From the repository root:
+
+```bash
+CUDA_VISIBLE_DEVICES=2 python model/scripts/analyze_vertices.py \
+  model/outputs/YOUR_RUN/best.pt \
+  --dataset data/outputs/YOUR_DATASET \
+  --device cuda \
+  --out-dir model/outputs/YOUR_RUN/vertex_analysis_seed0
+```
+
+The source defaults to `test.jsonl`; **probe fit/dev/test** are separate analysis
+groups *within* that source file, not the model-training splits. A deterministic
+hash of the semantic query assigns all its paths and codeword occurrences to
+the same group. Reservoirs retain up to 200 fit, 50 dev and 100 test examples
+**per vertex**, from the first 20,000 source examples. Increase `--max-samples`
+if any class has no coverage. No future answer bits are fed into the selected
+codeword-end activation. All 36 classes must be present in each analysis group.
+
+After each complete block (layer numbers start at **1**), a regularized linear
+36-way probe is fitted on CPU with PyTorch LBFGS. Dev and test examples never
+update probe weights. Reports contain fitting/dev/test accuracy, macro accuracy,
+36x36 confusion counts, and a shuffled-fit-label control. By default, the last
+codeword slot of each multi-word vertex is excluded from fit/dev *endpoint
+labels*. A separate test score measures these held-out forms. They are not
+unseen to the original language model and may occur earlier in a fitting
+history. Single-word vertices remain in the main 36-class test. Use
+`--no-holdout-codewords` to disable this diagnostic.
+
+Use `--fit-one-codeword` for a stricter endpoint-form split: only the first
+listed codeword for each vertex is allowed in probe fit/dev examples, and all
+its other codewords form the held-out test subset. Single-codeword vertices
+remain in the main 36-class test but have no held-out forms. This still excludes
+forms only at the endpoint; they may occur in the query or preceding history.
+The JSON records the exact fitting and held-out codewords for each vertex.
+
+State interchange uses up to **50 held-out semantic queries**, one pair per
+query. Donor and recipient histories have the same query and common earlier
+history, but end at different equal-codeword-length neighbors of the same
+predecessor. Both reference paths are graph-valid. A same-state control changes
+the penultimate vertex along a different equal-length valid path. Histories
+remain before the first requested target. Candidate continuations are two
+equal-length codewords: a donor-only neighbor and a recipient-only neighbor,
+neither being the active target. Restricted matching can yield fewer pairs;
+actual coverage and all histories are saved rather than silently relaxing it.
+
+Each layer is tested with:
+
+- Unmodified recipient baseline.
+- Full donor-vector interchange.
+- Donor interchange in the probe's class-contrast subspace.
+- Three random orthonormal subspaces of the same rank (averaged within query).
+- Full-vector and probe-subspace same-state controls.
+- A different same-length codeword for the donor vertex, where available.
+
+For probe-subspace basis `Q`, the intervention is
+`h_recipient + ((h_donor - h_recipient) @ Q) @ Q.T`. `Q` comes from the
+centered class-weight row space; a common softmax direction is excluded and
+rank is at most 35. The Euclidean orthogonal complement is preserved. This is
+a **candidate** state subspace, not proof of a disentangled causal variable.
+Random controls match rank, not perturbation norm; per-query patch norms are
+reported so effect-size differences can be inspected. At full hidden-space
+rank (possible for very small test fixtures), a subspace intervention is the
+same as full replacement.
+
+Only the **last token of the recipient prefix at the chosen block output** is
+patched. Earlier tokens and other layers are not directly overwritten; later
+computation is recomputed normally. Hooks are removed even on failure. Analysis
+uses ordinary forwards, not the generation KV cache, so no stale cached states
+can bypass the intervention. Patching later layers/positions tests a different
+causal site; the final block's patch directly changes the next-bit readout but
+cannot rewrite earlier-layer history representations.
+
+The primary outcome is the change in raw whole-codeword log-score contrast
+between the donor-only and recipient-only candidates. **Positive means a shift
+toward donor-state neighbors, not improved validity for the recipient history.**
+This two-candidate contrast is not a normalized distribution over vertices.
+For prefix-free codes, four unconstrained first-codeword rollouts per condition
+also report decodability and donor/recipient-neighbor rates. EOS is allowed;
+BOS/PAD/SEP are masked as in generation. There is no graph-constrained sampling.
+These are next-step diagnostics, not complete-answer semantic-success rates.
+
+Suffix-free and UD checkpoints support probes and candidate contrasts with
+`--rollouts 0` (also selected automatically for non-prefix-free codes). Their
+reference-end labels can be temporarily unidentifiable from the observed bits;
+low probe accuracy does not establish an absent state representation. The CLI
+does not mislabel finite truncated suffix/UD continuations as decoded vertices.
+
+Useful options:
+
+```text
+--fit-per-vertex 200 --dev-per-vertex 50 --test-per-vertex 100
+--max-samples 20000 --pairs 50 --batch-size 32
+--probe-steps 100 --probe-l2 0.001 --random-controls 3
+--rollouts 4 --temperature 1.0 --seed 0
+```
+
+Results: `vertex_analysis.json`, `vertex_analysis.md`,
+`interchange_pairs.jsonl`, `vertex_probes.pt`, `layer_summary.png`, and one
+`confusion_layer_XX.png` per layer. Probe weights are saved in raw activation
+coordinates alongside the intervention bases. Bootstrap intervals use held-out
+query pairs (200 resamples), not independent model-training seeds. Effects are
+exploratory same-checkpoint estimates; confirm selected layers on a separate
+analysis seed/checkpoint. The output guard refuses to overwrite an existing
+report. Checkpoint/dataset fingerprints are checked when the checkpoint stores
+one. Data provenance, configuration, seeds, coverage and source SHA-256 are saved.

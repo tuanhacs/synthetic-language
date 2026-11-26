@@ -15,6 +15,18 @@ SPEC.loader.exec_module(sweep)
 
 
 class SweepTests(unittest.TestCase):
+    def test_power_override_allows_8x8_and_is_written_for_both_encodings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "pool"
+            with patch.object(sweep, "run"), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sweep.main(["--stage", "pool", "--output-root", str(output),
+                    "--grid-size", "8", "--power-x", "6", "--qa-mode", "iid",
+                    "--code-types", "prefix", "suffix"]), 0)
+            for kind in ("prefix", "suffix"):
+                cfg = yaml.safe_load((output / "configs" / f"data_{kind}.yaml").read_text())
+                self.assertEqual(cfg["language"]["code"]["power_x"], 6)
+            self.assertEqual(sweep.parser().parse_args([]).power_x, 5)
+
     def test_multibit_flags_are_forwarded_without_overriding_ranges(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "dry-run"

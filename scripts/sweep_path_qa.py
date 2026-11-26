@@ -87,6 +87,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--test-noise-seed", type=int, default=0)
     ap.add_argument("--test-noise-mode", choices=("random", "recoverable"), default="random")
     ap.add_argument("--grid-size", type=int, default=6)
+    ap.add_argument("--power-x", type=int, default=5,
+                    help="codebook power for prefix/suffix encodings")
     ap.add_argument("--query-min", type=int, default=2)
     ap.add_argument("--query-max", type=int, default=4)
     ap.add_argument("--segment-min", type=int, default=2)
@@ -215,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
         settings["train_noise"] = train_noise
     # Preserve settings identity for existing step-only sweeps with all new
     # options disabled/defaulted.
-    for key, default in (("lr_scheduler", "cosine"), ("lr_plateau_factor", 0.5),
+    for key, default in (("power_x", 5), ("lr_scheduler", "cosine"), ("lr_plateau_factor", 0.5),
                          ("lr_plateau_patience", 4), ("lr_plateau_threshold", 0.0001),
                          ("allow_repeats", False), ("paired_reversal", False), ("train_seed", None), ("lr_decay_steps", None), ("eval_batches", 20),
                          ("early_stopping_patience", 0), ("early_stopping_min_delta", 0.0)):
@@ -245,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         language = {
             "graph": f"grid-{args.grid_size}x{args.grid_size}",
             "code": {"type": f"{kind}-free", "base_size": 3,
-                     "depth_range": [1, 4], "power_x": 5},
+                     "depth_range": [1, 4], "power_x": args.power_x},
             "k": [args.k_min, args.k_max],
             "assignment": "arbitrary-overlap" if args.assignment == "overlap" else "disjoint-random",
         }

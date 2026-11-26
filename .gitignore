@@ -34,8 +34,24 @@ app_path_qa.py
 app_path_qa_evaluate.py
 
 # Local aggregated experiment report
-/prefix_suffix_5seeds_results.md
+# /prefix_suffix_5seeds_results.md
 # /ud_5seeds_results.md
 /ud_5seeds_results_sources/
 # /overlap_5seeds_results.md
 /overlap_heatmaps_full_20261114/
+/recent_experiment_results_sources_20261124/
+
+# Local analysis outputs and downloaded server backups (keep root reports tracked)
+/model/analyses/
+/model/server_*_backup_*/
+/model/backup_records/
+/model/cleanup_records/
+/prefix_iid_*_vertex_*/
+/prefix_iid_*_next_vertex_*/
+
+# Generated latent pools and transient experiment files
+/data/outputs/latent_*/
+*.log
+*.pid
+*.part
+*.egg-info/
